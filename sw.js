@@ -1,4 +1,4 @@
-const APP_VERSION = '2026.09.06-stage8-v2';
+const APP_VERSION = '2026.11.23-accounts-v1';
 const CACHE_NAME = `money-tracker-${APP_VERSION}`;
 
 const ASSETS = [

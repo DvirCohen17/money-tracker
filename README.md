@@ -1,34 +1,47 @@
-# MoneyTracker v1.4.0
+# MoneyTracker (הכסף שלי) v1.6.0
 
-## מה חדש
-- Heatmap שנתי עם אריחים גדולים יותר; Heatmap חודשי ירוק/אדום לפי תקציב, לחיצה על יום פותחת את ההוצאות, התקציב היומי ואחוז הניצול.
-- הוצאות קבועות/מנויים עם בחירת שירות וחבילה, קטלוג מחירים ומקור; רענון קטלוג בתחילת חודש.
-- הגדרות נקיות: נעילה נמצאת רק תחת אבטחה, והתקנה נמצאת רק תחת אפליקציה והתקנה.
-- פרופיל מציג רק את החשבון המחובר ואת אנשי החשבון המשותף, בלי רשימת משתמשי DB.
-- אפשר לערוך פרטי חשבון, להוסיף/לערוך/למחוק אנשים בחשבון משותף, ולהתנתק/להתחבר לחשבון אחר.
-- שרת עם JWT, SQLite WAL, שמירה אוטומטית, household משותף וסנכרון polling בין מכשירים.
+מעקב הוצאות והכנסות בעברית ובאנגלית — תקציב, הוצאות קבועות/מנויים, Heatmap, קופות, נסיעות ועוד.
+אפליקציית PWA שאפשר להתקין על הטלפון, עם חשבונות משתמשים ושרת אופציונלי.
 
-## שרת
-השרת נמצא בתיקיית `server/`. ב-Render מוגדר persistent disk דרך `render.yaml`, ולכן SQLite נשמר גם אחרי redeploy. הקוד לא מפרסם endpoint שמחזיר את כל המשתמשים; כל קריאה מאומתת קשורה ל-household של המשתמש המחובר.
+## איך זה עובד
+- **עם שרת** (Render / הרצה מקומית): נדרשת התחברות. כל משתמש מקבל חשבון משלו, והנתונים נשמרים ב‑SQLite ומסתנכרנים בין מכשירים. אפשר להוסיף "אנשים" לחשבון משותף.
+- **בלי שרת** (אחסון סטטי כמו GitHub Pages, או פתיחת הקובץ ישירות): האפליקציה עובדת מקומית במכשיר, בלי התחברות.
+- בהתחברות הראשונה לחשבון ריק, אם קיימים במכשיר נתונים מלפני יצירת החשבון — האפליקציה שואלת אם להעלות אותם לחשבון.
+- אם השרת לא זמין זמנית, המשתמש נשאר מחובר ועובד מול העותק המקומי; הסנכרון ממשיך כשהחיבור חוזר.
 
-## משתני סביבה
-- `JWT_SECRET` — חובה להחליף לערך סודי בפריסה אמיתית.
-- `DB_PATH` — נתיב ל-SQLite; ב-Render הוא מצביע לדיסק המתמיד.
-- `PORT` — נקבע אוטומטית על ידי הפלטפורמה.
+## חשבונות ואבטחה
+- הרשמה והתחברות עם אימייל וסיסמה (לפחות 8 תווים), סיסמאות נשמרות עם bcrypt, והתחברות עם JWT ל‑30 יום.
+- הגבלת קצב לניסיונות התחברות/הרשמה.
+- שינוי סיסמה (מנתק את שאר המכשירים) ומחיקת חשבון מתוך מסך הפרופיל.
+- השרת מגיש רק את קבצי ה‑frontend — מסד הנתונים והגיבויים אינם נגישים ברשת.
+- גיבוי אוטומטי של מסד הנתונים בהפעלה ואחת ל‑6 שעות (14 האחרונים נשמרים).
 
-## Frontend
-אם ה-API וה-frontend באותו host, אין צורך להגדיר `MONEYTRACKER_API_URL`. אם הם נפרדים, הגדירו אותו ב-`config.js`.
+## הרצה מקומית
+```bash
+npm install
+npm start
+```
+ואז לפתוח `http://localhost:3000`. נדרש Node 20+.
 
-## v1.5.0 — Local AI category engine
+## פריסה ב‑Render
+הקובץ `render.yaml` מגדיר שירות Web עם דיסק מתמיד ל‑SQLite ו‑`JWT_SECRET` שנוצר אוטומטית.
 
-MoneyTracker now includes an optional multilingual local AI classifier for automatic transaction categories.
+| משתנה | תיאור |
+|---|---|
+| `JWT_SECRET` | סוד לחתימת טוקנים. אם לא מוגדר, השרת יוצר סוד אקראי וקובע אותו ליד מסד הנתונים. |
+| `DB_PATH` | נתיב לקובץ SQLite (ב‑Render מצביע על הדיסק המתמיד). |
+| `ALLOW_REGISTRATION` | `false` סוגר הרשמה לחשבונות חדשים (שימושי אחרי שיצרתם את החשבונות שלכם). |
+| `PORT` | נקבע אוטומטית על ידי הפלטפורמה. |
 
-- Uses Transformers.js in a Web Worker.
-- Model: `Xenova/paraphrase-multilingual-MiniLM-L12-v2`.
-- The model is downloaded from Hugging Face on first use (or manually from Settings) and cached in the browser.
-- Transaction descriptions are embedded/classified locally after the model is downloaded; they are not sent to an AI API.
-- The classifier supports Hebrew and English and combines semantic similarity with the existing fast local keyword fallback.
-- Manually selected categories are stored as local examples so the classifier can learn the user's preferences.
-- The app continues to work without a server; only the initial model download requires internet access.
+אם ה‑frontend וה‑API נפרדים, הגדירו את `MONEYTRACKER_API_URL` ב‑`config.js`.
 
-The model is relatively large, so the first download may take time and storage. Subsequent use is local and uses the browser cache.
+## עדכון גרסה
+שנו את `APP_VERSION` ב‑`sw.js` ואת `version` ב‑`version.json` לאותו ערך. נתוני המשתמש לא נמחקים בעדכון.
+
+## מנוע קטגוריות מקומי (AI)
+סיווג אוטומטי של קטגוריות עם Transformers.js ב‑Web Worker (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`). המודל יורד פעם אחת מ‑Hugging Face ונשמר בדפדפן; תיאורי העסקאות לא נשלחים לשום שירות חיצוני. עובד בעברית ובאנגלית, ולומד מהקטגוריות שבחרתם ידנית.
+
+## API
+`POST /api/register` · `POST /api/login` · `GET/PUT/DELETE /api/me` · `POST /api/me/password` · `GET/POST/PUT/DELETE /api/household/*` · `GET/PUT /api/state` · `GET /api/subscriptions/catalog` · `GET /api/health`
+
+כל נתיב (חוץ מהרשמה, התחברות, קטלוג ו‑health) דורש `Authorization: Bearer <token>`, ורק בעל החשבון ניגש לנתונים שלו. אין נתיב שמחזיר רשימת משתמשים.

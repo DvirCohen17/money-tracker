@@ -1,26 +1,11 @@
 # MoneyTracker server
 
-Deploy the repository root as one Render Web Service. The server serves the frontend and `/api/*` from the same origin, so no API URL is required.
+The server serves the frontend (only the whitelisted files) and `/api/*` from one origin, so no API URL is needed.
+See the root `README.md` for setup, environment variables and the API list.
 
-## Required
-- Node 20+
-- `JWT_SECRET` (Render can generate it)
-- Persistent disk mounted at `server/data` or set `DB_PATH`
-
-## Local
 ```bash
-npm install
-npm start
+npm install   # from the repository root
+npm start     # http://localhost:3000
 ```
-Open `http://localhost:3000`.
 
-The SQLite DB is created automatically, WAL is enabled, and rotating backups are written to `server/data/backups`.
-
-## Authentication
-- POST `/api/register`
-- POST `/api/login`
-- GET/PUT `/api/me`
-- GET/POST/PUT/DELETE `/api/household/*`
-- GET/PUT `/api/state`
-
-Only the authenticated account owner can access its household. No endpoint lists all accounts.
+The SQLite DB and rotating backups live in `server/data/` (or next to `DB_PATH`). That folder is git-ignored and is never served over HTTP.

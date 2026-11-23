@@ -4,3 +4,5 @@ data/
 *.db-shm
 *.db-wal
 .env
+.DS_Store
+server/data/

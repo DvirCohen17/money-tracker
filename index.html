@@ -143,6 +143,35 @@ html,body{
 .receipt-field{background:#111827;border:1px solid #374151;border-radius:.75rem;padding:.55rem .7rem;color:#fff;width:100%}
 .receipt-progress{height:8px;border-radius:999px;background:#1f2937;overflow:hidden}.receipt-progress>div{height:100%;width:0;transition:width .2s ease}
 </style>
+<style>
+/* MoneyTracker v1.6 polish layer */
+html{scroll-behavior:smooth}
+/* Dialogs opened from the profile screen / settings must sit above the profile screen (z 600) but below the auth + lock screens */
+#modal-root .modal{position:fixed;inset:0;z-index:9000;animation:mtFade .15s ease-out}
+@keyframes mtFade{from{opacity:0}to{opacity:1}}
+@keyframes mtRise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+#modal-root .modal>div{animation:mtRise .2s ease-out}
+/* Consistent, visible keyboard focus + accent focus ring on inputs */
+:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent,#38bdf8)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#38bdf8) 24%,transparent);transition:box-shadow .15s,border-color .15s}
+/* Primary buttons: subtle depth instead of a flat fill */
+body .bg-indigo-600{background-image:linear-gradient(135deg,rgba(255,255,255,.14),rgba(0,0,0,.14));box-shadow:0 6px 18px color-mix(in srgb,var(--accent,#38bdf8) 28%,transparent)}
+button:not(:disabled){cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.btn:hover,button.bg-indigo-600:hover{filter:brightness(1.08)}
+/* Cards */
+body .glass-card{transition:border-color .2s,transform .2s}
+@media(hover:hover){body .glass-card:hover{border-color:color-mix(in srgb,var(--accent,#38bdf8) 22%,rgba(255,255,255,.07))}}
+/* Login / register screen */
+.auth-card{border-radius:28px!important;padding:28px 24px!important;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.06),0 0 60px color-mix(in srgb,var(--accent,#38bdf8) 14%,transparent)!important;animation:mtRise .35s ease-out}
+.auth-card h1{letter-spacing:-.02em}
+.auth-card .rounded-2xl.bg-indigo-600{width:68px;height:68px;border-radius:22px;box-shadow:0 10px 30px color-mix(in srgb,var(--accent,#38bdf8) 40%,transparent)}
+.auth-card input:not([type=checkbox]){transition:border-color .15s,box-shadow .15s}
+.auth-tab{transition:background .2s,color .2s;font-weight:600}
+#auth-submit{font-size:15px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent,#38bdf8) 30%,transparent)}
+#auth-message:not(:empty){background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.25);border-radius:10px;padding:8px 10px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body class="pb-24">
 <header class="sticky top-0 z-40 glass-card px-4 py-3 flex items-center justify-between border-b border-gray-800/80">
@@ -387,7 +416,7 @@ html,body{
 </section>
 <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
 <section class="glass-card p-4 rounded-2xl"><h3 class="font-bold mb-3 text-white">מחשבון המרת מט"ח</h3><div class="grid grid-cols-2 gap-2"><input class="bg-gray-900 border border-gray-800 rounded-xl p-2 text-white" id="fx-amount" oninput="convertFX()" type="number" value="100"/><select class="bg-gray-900 border border-gray-800 rounded-xl p-2 text-white" id="fx-from" onchange="convertFX()"><option>USD</option><option>EUR</option><option>GBP</option><option>ILS</option></select></div><div class="mt-3 text-center bg-gray-900 border border-gray-800 rounded-xl p-3"><div class="small-stat">תוצאה בשקלים</div><div class="text-xl font-bold text-emerald-400" id="fx-result">₪0</div></div></section>
-<section class="glass-card p-4 rounded-2xl"><h3 class="font-bold mb-3 text-white">חלוקת חשבון</h3><div class="grid grid-cols-2 gap-2"><input class="bg-gray-900 border border-gray-800 rounded-xl p-2 text-white" id="split-total" oninput="calculateSplit()" placeholder="סה" type="number" חשבון"="" כ=""/><input class="bg-gray-900 border border-gray-800 rounded-xl p-2 text-white" id="split-people" min="1" oninput="calculateSplit()" type="number" value="2"/></div><div class="mt-3 text-center bg-gray-900 border border-gray-800 rounded-xl p-3"><div class="small-stat">כל אחד משלם</div><div class="text-xl font-bold text-indigo-300" id="split-result">₪0</div></div></section>
+<section class="glass-card p-4 rounded-2xl"><h3 class="font-bold mb-3 text-white">חלוקת חשבון</h3><div class="grid grid-cols-2 gap-2"><input class="bg-gray-900 border border-gray-800 rounded-xl p-2 text-white" id="split-total" oninput="calculateSplit()" placeholder="סה&quot;כ חשבון" type="number" min="0"/><input class="bg-gray-900 border border-gray-800 rounded-xl p-2 text-white" id="split-people" min="1" oninput="calculateSplit()" type="number" value="2"/></div><div class="mt-3 text-center bg-gray-900 border border-gray-800 rounded-xl p-3"><div class="small-stat">כל אחד משלם</div><div class="text-xl font-bold text-indigo-300" id="split-result">₪0</div></div></section>
 </section>
 </div>
 <div class="tab-content hidden space-y-5" id="tab-settings">
@@ -495,16 +524,18 @@ html,body{
 <section class="glass-card rounded-3xl p-5 mb-4"><div class="flex items-center gap-4"><div class="w-16 h-16 rounded-2xl flex items-center justify-center bg-indigo-600 text-white"><i class="w-8 h-8" data-lucide="user-round"></i></div><div><h3 class="text-xl font-bold text-white" id="profile-name">—</h3><p class="text-sm text-gray-400" id="profile-email">—</p><p class="text-xs text-emerald-400 mt-1" id="profile-source">מסד נתונים מקומי</p></div></div></section>
 <section class="glass-card rounded-3xl p-5 mb-4"><div class="flex items-center justify-between mb-3"><div><h3 class="font-bold text-white">נתוני המשתמש</h3><p class="text-xs text-gray-400">הנתונים האישיים שלך מבודדים מהמשתמשים האחרים.</p></div><button class="text-xs text-sky-400" onclick="openProfileEditor()">עריכה</button></div><div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="profile-stats"></div></section>
 <section class="glass-card rounded-3xl p-5 mb-4"><div class="flex items-center justify-between mb-3"><div><h3 class="font-bold text-white">אנשי החשבון המשותף</h3><p class="text-xs text-gray-400">כולם משתמשים באותו חשבון ולכן הנתונים והגרפים מסתנכרנים ביניהם.</p></div><button class="text-xs text-sky-400" onclick="openHouseholdMemberModal()">+ הוסף אדם</button></div><div class="space-y-2" id="profile-users-list"></div></section>
+<section class="glass-card rounded-3xl p-5 mb-4 hidden" id="profile-security-card"><div class="mb-3"><h3 class="font-bold text-white">אבטחת חשבון</h3><p class="text-xs text-gray-400">שינוי סיסמה מנתק את כל שאר המכשירים.</p></div><div class="grid grid-cols-2 gap-2"><button type="button" class="btn bg-gray-900 border border-gray-800 text-white rounded-xl py-3 text-sm font-semibold" onclick="openChangePasswordModal()">שנה סיסמה</button><button type="button" class="btn bg-rose-950/40 border border-rose-900/50 text-rose-300 rounded-xl py-3 text-sm font-semibold" onclick="openDeleteAccountModal()">מחק חשבון</button></div></section>
 <div class="grid grid-cols-2 gap-2"><button class="hidden bg-emerald-600 text-white rounded-xl py-3 font-semibold" onclick="syncUserToServer(true)">סנכרן עכשיו</button><button class="bg-rose-950/50 border border-rose-900/50 text-rose-300 rounded-xl py-3 font-semibold" onclick="logoutUser()">התנתק</button></div>
 </div>
 </div>
 <div class="auth-gate hidden" id="auth-gate">
-<div class="auth-card glass-card rounded-3xl p-6">
+<div class="auth-card glass-card rounded-3xl p-6" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'&&event.target.type!=='checkbox')submitAuth()">
 <div class="text-center mb-5"><div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-600 flex items-center justify-center text-white mb-3"><i class="w-8 h-8" data-lucide="wallet-cards"></i></div><h1 class="text-2xl font-extrabold text-white">MoneyTracker</h1><p class="text-sm text-gray-400 mt-1">התחבר כדי לטעון את הנתונים שלך</p></div>
 <div class="flex gap-2 bg-gray-900/70 rounded-2xl p-1 mb-4"><button class="auth-tab active" id="auth-login-tab" onclick="showAuthMode('login')">התחברות</button><button class="auth-tab" id="auth-register-tab" onclick="showAuthMode('register')">יצירת משתמש</button></div>
 <div class="hidden" id="auth-register-name-wrap"><label class="text-xs text-gray-400">שם<input class="w-full bg-gray-900 border border-gray-800 rounded-xl p-3 text-white mt-1" id="auth-name" placeholder="השם שלך"/></label></div>
 <label class="text-xs text-gray-400 block mt-2">אימייל<input autocomplete="username" class="w-full bg-gray-900 border border-gray-800 rounded-xl p-3 text-white mt-1" id="auth-email" placeholder="you@example.com" type="email"/></label>
-<label class="text-xs text-gray-400 block mt-2">סיסמה<input autocomplete="current-password" class="w-full bg-gray-900 border border-gray-800 rounded-xl p-3 text-white mt-1" id="auth-password" placeholder="לפחות 6 תווים" type="password"/></label>
+<label class="text-xs text-gray-400 block mt-2">סיסמה<input autocomplete="current-password" class="w-full bg-gray-900 border border-gray-800 rounded-xl p-3 text-white mt-1" id="auth-password" placeholder="לפחות 8 תווים" type="password"/></label>
+<label class="flex items-center gap-2 text-xs text-gray-400 mt-3"><input class="accent-indigo-500" type="checkbox" onchange="document.getElementById('auth-password').type=this.checked?'text':'password'"/> הצג סיסמה</label>
 <label class="flex items-center gap-2 text-xs text-gray-400 mt-3"><input checked="" class="accent-indigo-500" id="auth-remember" type="checkbox"/> השאר אותי מחובר במכשיר הזה</label>
 <button class="w-full bg-indigo-600 text-white rounded-xl py-3 mt-4 font-bold" id="auth-submit" onclick="submitAuth()">התחבר</button><button class="hidden w-full bg-gray-900 border border-gray-800 text-white rounded-xl py-3 mt-2 text-sm" id="auth-local-continue" onclick="continueLegacyLocalUser()">המשך עם הנתונים הקיימים במכשיר</button>
 <p class="text-xs text-center text-rose-300 mt-3 min-h-4" id="auth-message"></p>
@@ -649,12 +680,25 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.getElementById('month-filter').value=currentMonth();
   document.getElementById('tx-date').value=today();
   syncSettingsUI(); renderAll(); lucide.createIcons(); applyNumericKeyboard(); convertFX(); calculateSplit();
-  await refreshFXRates(false);
-  await refreshSubscriptionCatalog(false);
-  await refreshRecurringSubscriptionPrices();
-  setInterval(()=>refreshFXRates(false),6*60*60*1000);
+  // Lock first, so app contents are never visible while network calls below are pending or failing.
   if(state.security?.enabled) lockApp();
+  setInterval(()=>refreshFXRates(false),6*60*60*1000);
+  for(const job of [()=>refreshFXRates(false),()=>refreshSubscriptionCatalog(false),()=>refreshRecurringSubscriptionPrices()]){
+    try{await job();}catch(e){console.warn('startup refresh failed',e);}
+  }
 });
+
+/* Currency converter (travel tab): converts the entered amount to ILS using the stored rates. */
+function convertFX(){
+  const amount=Number(v('fx-amount'))||0,cur=v('fx-from')||'USD';
+  const rate=Number(state?.settings?.rates?.[cur])||1;
+  setText('fx-result',money(amount*rate));
+}
+/* Bill splitter (travel tab). */
+function calculateSplit(){
+  const total=Number(v('split-total'))||0,people=Math.max(1,Math.floor(Number(v('split-people'))||1));
+  setText('split-result',money(total/people));
+}
 
 function checkMonthlySavingsProcess() {
   const currentM = currentMonth();
@@ -1974,20 +2018,33 @@ async function detectServer(){
 function getAuthToken(){return localStorage.getItem('moneytracker_auth_token')||sessionStorage.getItem('moneytracker_auth_token')||'';}
 function setAuthToken(t,remember=true){localStorage.removeItem('moneytracker_auth_token');sessionStorage.removeItem('moneytracker_auth_token');if(t)(remember?localStorage:sessionStorage).setItem('moneytracker_auth_token',t);}
 async function verifyPassword(input,stored){if(!stored)return true;return (await hashPassword(input))===stored;}
-async function apiFetch(path,options={}){const headers={...(options.headers||{}),'Content-Type':'application/json'};const token=getAuthToken();if(token)headers.Authorization='Bearer '+token;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok){let msg='שגיאת שרת';try{msg=(await r.json()).error||msg}catch{}throw new Error(msg)}return r.json();}
+const API_ERRORS={'invalid credentials':'אימייל או סיסמה שגויים','email already exists':'האימייל כבר רשום במערכת','invalid email':'כתובת אימייל לא תקינה','invalid name':'שם לא תקין','password too short':'הסיסמה צריכה להכיל לפחות 8 תווים.','wrong password':'הסיסמה הנוכחית שגויה','registration is closed':'ההרשמה סגורה כרגע','too many attempts, try again later':'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.','unauthorized':'ההתחברות פגה. התחבר מחדש.','member already exists':'האדם כבר קיים בחשבון','payload too large':'הנתונים גדולים מדי','missing fields':'מלא את כל השדות.'};
+function handleSessionExpired(){if(window.__mtExpiring)return;window.__mtExpiring=true;try{logoutUser();const m=document.getElementById('auth-message');if(m)m.textContent='ההתחברות פגה. התחבר מחדש.';}finally{window.__mtExpiring=false;}}
+async function apiFetch(path,options={}){const headers={...(options.headers||{}),'Content-Type':'application/json'};const token=getAuthToken();if(token)headers.Authorization='Bearer '+token;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok){let msg='שגיאת שרת';try{const e=(await r.json()).error;msg=API_ERRORS[e]||e||msg}catch{}if(r.status===401&&token&&!/^\/api\/(login|register)/.test(path))handleSessionExpired();throw new Error(msg)}return r.json();}
 
 function showAuthGate(){const gate=document.getElementById('auth-gate');if(!gate)return;gate.classList.remove('hidden');document.body.classList.add('auth-locked');const hasLegacy=!!(localStorage.getItem(KEY)||localStorage.getItem(DB_KEY));document.getElementById('auth-local-continue')?.classList.toggle('hidden',!hasLegacy);if(window.lucide)lucide.createIcons();}
 function hideAuthGate(){document.getElementById('auth-gate')?.classList.add('hidden');document.body.classList.remove('auth-locked');}
 function showAuthMode(mode){authMode=mode;document.getElementById('auth-login-tab')?.classList.toggle('active',mode==='login');document.getElementById('auth-register-tab')?.classList.toggle('active',mode==='register');document.getElementById('auth-register-name-wrap')?.classList.toggle('hidden',mode!=='register');const submit=document.getElementById('auth-submit');if(submit)submit.textContent=mode==='register'?'צור משתמש':'התחבר';const pass=document.getElementById('auth-password');if(pass)pass.autocomplete=mode==='register'?'new-password':'current-password';document.getElementById('auth-message').textContent='';}
-async function submitAuth(){const email=v('auth-email').trim().toLowerCase(),password=v('auth-password'),name=v('auth-name').trim();const msg=document.getElementById('auth-message');if(!email||!password||(authMode==='register'&&!name)){msg.textContent='מלא את כל השדות.';return;}if(password.length<6){msg.textContent='הסיסמה צריכה להכיל לפחות 6 תווים.';return;}const btn=document.getElementById('auth-submit');btn.disabled=true;btn.textContent='מתחבר...';try{if(isRemoteReady()){const data=await apiFetch(authMode==='register'?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(authMode==='register'?{email,name,password}:{email,password})});if(authMode==='register'){const login=await apiFetch('/api/login',{method:'POST',body:JSON.stringify({email,password})});setAuthToken(login.token,document.getElementById('auth-remember')?.checked!==false);remoteSession=true;await loadRemoteUserState(login.user);}else{setAuthToken(data.token,document.getElementById('auth-remember')?.checked!==false);remoteSession=true;await loadRemoteUserState(data.user);}hideAuthGate();renderAll();syncSettingsUI();}else{ensureFeatureDB();if(authMode==='register'){if(dbState.users.some(u=>String(u.email||'').toLowerCase()===email)){throw new Error('האימייל כבר קיים במכשיר');}const uid='user-'+Date.now();dbState.users.push({id:uid,name,email,createdAt:Date.now(),state:clone(defaults),passwordHash:await hashPassword(password)});activeUserId=uid;dbState.activeUserId=uid;state=mergeFeatureState(defaults);writeDB();save();}else{const u=dbState.users.find(u=>String(u.email||'').toLowerCase()===email);if(!u)throw new Error('לא נמצא משתמש מקומי עם האימייל הזה');if(u.passwordHash&&!(await verifyPassword(password,u.passwordHash)))throw new Error('אימייל או סיסמה שגויים');activeUserId=u.id;dbState.activeUserId=activeUserId;state=mergeFeatureState(u.state);writeDB();save();}remoteSession=false;hideAuthGate();renderAll();syncSettingsUI();}msg.textContent='';}catch(e){console.error(e);msg.textContent=e.message||'לא ניתן להתחבר כרגע.';}finally{btn.disabled=false;btn.textContent=authMode==='register'?'צור משתמש':'התחבר';}}
+async function submitAuth(){const email=v('auth-email').trim().toLowerCase(),password=v('auth-password'),name=v('auth-name').trim();const msg=document.getElementById('auth-message');if(!email||!password||(authMode==='register'&&!name)){msg.textContent='מלא את כל השדות.';return;}if(authMode==='register'&&password.length<8){msg.textContent='הסיסמה צריכה להכיל לפחות 8 תווים.';return;}const btn=document.getElementById('auth-submit');btn.disabled=true;btn.textContent='מתחבר...';try{if(isRemoteReady()){const data=await apiFetch(authMode==='register'?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(authMode==='register'?{email,name,password}:{email,password})});if(authMode==='register'){const login=await apiFetch('/api/login',{method:'POST',body:JSON.stringify({email,password})});setAuthToken(login.token,document.getElementById('auth-remember')?.checked!==false);remoteSession=true;await loadRemoteUserState(login.user);}else{setAuthToken(data.token,document.getElementById('auth-remember')?.checked!==false);remoteSession=true;await loadRemoteUserState(data.user);}hideAuthGate();renderAll();syncSettingsUI();}else{ensureFeatureDB();if(authMode==='register'){if(dbState.users.some(u=>String(u.email||'').toLowerCase()===email)){throw new Error('האימייל כבר קיים במכשיר');}const uid='user-'+Date.now();dbState.users.push({id:uid,name,email,createdAt:Date.now(),state:clone(defaults),passwordHash:await hashPassword(password)});activeUserId=uid;dbState.activeUserId=uid;state=mergeFeatureState(defaults);writeDB();save();}else{const u=dbState.users.find(u=>String(u.email||'').toLowerCase()===email);if(!u)throw new Error('לא נמצא משתמש מקומי עם האימייל הזה');if(u.passwordHash&&!(await verifyPassword(password,u.passwordHash)))throw new Error('אימייל או סיסמה שגויים');activeUserId=u.id;dbState.activeUserId=activeUserId;state=mergeFeatureState(u.state);writeDB();save();}remoteSession=false;hideAuthGate();renderAll();syncSettingsUI();}msg.textContent='';}catch(e){console.error(e);msg.textContent=e.message||'לא ניתן להתחבר כרגע.';}finally{btn.disabled=false;btn.textContent=authMode==='register'?'צור משתמש':'התחבר';}}
 async function loadRemoteUserState(user){
   const result=await apiFetch('/api/state');
+  // Data entered before accounts were enabled only exists in this browser. If the account is empty,
+  // offer to move that data into it instead of silently replacing it with a blank budget.
+  let localOnly=null;
+  if(!result.state||!Object.keys(result.state).length){
+    try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&((raw.transactions||[]).length||(raw.pockets||[]).length))localOnly=raw;}catch{}
+  }
   remoteSession=true;remoteAccountUser=user;window.remoteAccountUser=user;window.remoteStateUpdatedAt=result.updatedAt||null;
-  state=mergeFeatureState(result.state||defaults);dbState=readDB();dbState.householdMembers=dbState.householdMembers||[];dbState.accountUser={id:'remote-account',name:user.name,email:user.email,remoteId:user.id};activeUserId='remote-account';dbState.activeUserId=activeUserId;writeDB();
+  try{localStorage.setItem('money_tracker_remote_user',JSON.stringify(user));}catch{}
+  let adopt=false;
+  if(localOnly&&confirm('נמצאו במכשיר הזה נתונים שנשמרו לפני יצירת החשבון. להעלות אותם לחשבון '+(user.email||'')+'?')){state=mergeFeatureState(localOnly);adopt=true;}
+  else state=mergeFeatureState(result.state||defaults);
+  dbState=readDB();dbState.householdMembers=dbState.householdMembers||[];dbState.accountUser={id:'remote-account',name:user.name,email:user.email,remoteId:user.id};activeUserId='remote-account';dbState.activeUserId=activeUserId;writeDB();
   await loadHouseholdMembers();save();
+  if(adopt)await syncUserToServer(false);
 }
-async function syncUserToServer(showAlert=false){if(!isRemoteReady()||!getAuthToken()){if(showAlert)alert('לא הוגדר שרת. הנתונים נשמרים מקומית כרגע.');return false;}try{persistUserState();const r=await apiFetch('/api/state',{method:'PUT',body:JSON.stringify({state,updatedAt:window.remoteStateUpdatedAt||null})});window.remoteStateUpdatedAt=r.updatedAt||window.remoteStateUpdatedAt;if(showAlert)alert('הנתונים נשמרו בשרת בהצלחה.');return true}catch(e){if(showAlert)alert('השמירה לשרת נכשלה: '+e.message);return false;}}
-async function pullRemoteState(){if(!isRemoteReady()||!getAuthToken()||window.__mtPulling)return;window.__mtPulling=true;try{const r=await apiFetch('/api/state');if(r.updatedAt&&r.updatedAt!==window.remoteStateUpdatedAt){state=mergeFeatureState(r.state||defaults);window.remoteStateUpdatedAt=r.updatedAt;persistUserState();renderAll();syncSettingsUI();}}catch(e){console.warn('remote pull failed',e)}finally{window.__mtPulling=false;}}
+async function syncUserToServer(showAlert=false){if(!isRemoteReady()||!getAuthToken()){if(showAlert)alert('לא הוגדר שרת. הנתונים נשמרים מקומית כרגע.');return false;}try{persistUserState();const r=await apiFetch('/api/state',{method:'PUT',body:JSON.stringify({state,updatedAt:window.remoteStateUpdatedAt||null})});window.remoteStateUpdatedAt=r.updatedAt||window.remoteStateUpdatedAt;window.__mtDirty=false;if(showAlert)alert('הנתונים נשמרו בשרת בהצלחה.');return true}catch(e){if(showAlert)alert('השמירה לשרת נכשלה: '+e.message);return false;}}
+async function pullRemoteState(){if(!isRemoteReady()||!getAuthToken()||window.__mtPulling||window.__mtDirty)return;window.__mtPulling=true;try{const r=await apiFetch('/api/state');if(r.updatedAt&&r.updatedAt!==window.remoteStateUpdatedAt){state=mergeFeatureState(r.state||defaults);window.remoteStateUpdatedAt=r.updatedAt;persistUserState();renderAll();syncSettingsUI();}}catch(e){console.warn('remote pull failed',e)}finally{window.__mtPulling=false;}}
 function startRemoteSyncLoop(){clearInterval(window.__mtRemotePoll);if(!isRemoteReady()||!getAuthToken())return;window.__mtRemotePoll=setInterval(()=>{if(document.visibilityState!=='hidden')pullRemoteState();},10000);window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullRemoteState();});}
 async function updateRemoteProfile(name,email){if(isRemoteReady()&&getAuthToken()){const r=await apiFetch('/api/me',{method:'PUT',body:JSON.stringify({name,email})});window.remoteAccountUser=r.user;window.remoteHouseholdMembers=r.household||window.remoteHouseholdMembers;localStorage.setItem('money_tracker_remote_user',JSON.stringify(r.user));renderProfileScreen();syncSettingsUI();return;}const u=dbState.accountUser;if(u){u.name=name;u.email=email;writeDB();renderProfileScreen();}}
 async function openHouseholdMemberModal(){
@@ -1996,7 +2053,9 @@ async function openHouseholdMemberModal(){
 async function editHouseholdMember(id,name){openModal('עריכת אדם',`<input id="household-member-name" value="${attr(name)}" class="w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-white">`,async()=>{const n=v('household-member-name').trim();if(!n)return;if(isRemoteReady()&&getAuthToken()){const r=await apiFetch('/api/household/members/'+id,{method:'PUT',body:JSON.stringify({name:n})});window.remoteHouseholdMembers=r.members||[];}else{const m=(dbState.householdMembers||[]).find(x=>x.id===id);if(m)m.name=n;writeDB();window.remoteHouseholdMembers=dbState.householdMembers;}closeModal();renderProfileScreen();});}
 async function deleteHouseholdMember(id){if(!confirm('למחוק את האדם מהחשבון המשותף?'))return;if(isRemoteReady()&&getAuthToken()){const r=await apiFetch('/api/household/members/'+id,{method:'DELETE'});window.remoteHouseholdMembers=r.members||[];}else{dbState.householdMembers=(dbState.householdMembers||[]).filter(x=>x.id!==id);writeDB();window.remoteHouseholdMembers=dbState.householdMembers;}renderProfileScreen();}
 async function continueLegacyLocalUser(){ensureFeatureDB();hideAuthGate();renderAll();syncSettingsUI();}
-function logoutUser(){persistUserState();clearInterval(window.__mtRemotePoll);setAuthToken(null);localStorage.removeItem('money_tracker_remote_user');sessionStorage.removeItem('moneytracker_auth_token');remoteSession=false;window.remoteAccountUser=null;window.remoteHouseholdMembers=[];closeProfileScreen();showAuthGate();showAuthMode('login');}
+async function logoutUser(){const wasRemote=remoteSession;persistUserState();clearTimeout(window.__mtSyncTimer);if(window.__mtDirty&&!window.__mtExpiring){try{await syncUserToServer(false)}catch{}}const fullySynced=!window.__mtDirty;window.__mtDirty=false;clearInterval(window.__mtRemotePoll);setAuthToken(null);localStorage.removeItem('money_tracker_remote_user');sessionStorage.removeItem('moneytracker_auth_token');remoteSession=false;window.remoteAccountUser=null;window.remoteHouseholdMembers=[];closeProfileScreen();showAuthGate();showAuthMode('login');if(wasRemote&&fullySynced&&!window.__mtExpiring){localStorage.removeItem(KEY);localStorage.removeItem(DB_KEY);location.reload();}}
+function openChangePasswordModal(){openModal('שינוי סיסמה',`<label class="text-sm text-gray-300 block">סיסמה נוכחית<input id="pw-current" type="password" autocomplete="current-password" class="mt-1 w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-white"></label><label class="text-sm text-gray-300 block">סיסמה חדשה (לפחות 8 תווים)<input id="pw-new" type="password" autocomplete="new-password" class="mt-1 w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-white"></label><label class="text-sm text-gray-300 block">אימות סיסמה חדשה<input id="pw-new2" type="password" autocomplete="new-password" class="mt-1 w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-white"></label><p id="pw-msg" class="text-xs text-rose-300 min-h-4"></p>`,async()=>{const cur=v('pw-current'),n1=v('pw-new'),n2=v('pw-new2'),msg=document.getElementById('pw-msg');if(!cur||!n1){msg.textContent='מלא את כל השדות.';return;}if(n1.length<8){msg.textContent='הסיסמה צריכה להכיל לפחות 8 תווים.';return;}if(n1!==n2){msg.textContent='הסיסמאות החדשות אינן זהות.';return;}try{const r=await apiFetch('/api/me/password',{method:'POST',body:JSON.stringify({currentPassword:cur,newPassword:n1})});setAuthToken(r.token,!!localStorage.getItem('moneytracker_auth_token')||!sessionStorage.getItem('moneytracker_auth_token'));closeModal();alert('הסיסמה עודכנה. מכשירים אחרים יתבקשו להתחבר מחדש.');}catch(e){msg.textContent=e.message;}});}
+function openDeleteAccountModal(){openModal('מחיקת חשבון',`<p class="text-sm text-rose-300">פעולה זו תמחק לצמיתות את החשבון וכל הנתונים שלו מהשרת, ולא ניתן לשחזר אותה.</p><label class="text-sm text-gray-300 block">הזן סיסמה לאישור<input id="del-password" type="password" autocomplete="current-password" class="mt-1 w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-white"></label><p id="del-msg" class="text-xs text-rose-300 min-h-4"></p>`,async()=>{const pw=v('del-password'),msg=document.getElementById('del-msg');if(!pw){msg.textContent='הזן את הסיסמה.';return;}try{await apiFetch('/api/me',{method:'DELETE',body:JSON.stringify({password:pw})});closeModal();window.__mtExpiring=true;try{await logoutUser();}finally{window.__mtExpiring=false;}localStorage.removeItem(KEY);localStorage.removeItem(DB_KEY);location.reload();}catch(e){msg.textContent=e.message;}});}
 
 /* Full visual themes: each theme controls background + surfaces + accents together. */
 function setAppTheme(theme){const allowed=['ocean','forest','violet','amber','rose','slate','sunset'];if(!allowed.includes(theme))theme='ocean';document.body.classList.remove(...allowed.map(x=>'theme-'+x));document.body.classList.add('theme-'+theme);state.theme=theme;state.settings=state.settings||{};state.settings.theme=theme;save();renderThemeSwatches();}
@@ -2042,7 +2101,7 @@ async function loadHouseholdMembers(){
 function renderProfileScreen(){
   const me=window.remoteAccountUser||dbState?.accountUser||dbState?.users?.find(x=>x.id===activeUserId);
   if(!me)return;
-  setText('profile-name',me.name||'המשתמש שלי');setText('profile-email',me.email||'משתמש מקומי');setText('profile-source',isRemoteReady()&&getAuthToken()?'מסונכרן עם מסד הנתונים בשרת':'מסד נתונים מקומי במכשיר');
+  setText('profile-name',me.name||'המשתמש שלי');setText('profile-email',me.email||'משתמש מקומי');document.getElementById('profile-security-card')?.classList.toggle('hidden',!(isRemoteReady()&&getAuthToken()));setText('profile-source',isRemoteReady()&&getAuthToken()?'מסונכרן עם מסד הנתונים בשרת':'מסד נתונים מקומי במכשיר');
   const tx=state.transactions||[],income=tx.filter(t=>t.type==='income').reduce((a,t)=>a+Number(t.amount||0),0),exp=tx.filter(t=>t.type==='expense').reduce((a,t)=>a+Number(t.amount||0),0);
   const members=window.remoteHouseholdMembers||[];const el=document.getElementById('profile-stats');if(el)el.innerHTML=`<div class="feature-stat"><div class="small-stat">תנועות</div><b class="text-white">${tx.length}</b></div><div class="feature-stat"><div class="small-stat">הכנסות</div><b class="text-emerald-400">${money(income)}</b></div><div class="feature-stat"><div class="small-stat">הוצאות</div><b class="text-rose-400">${money(exp)}</b></div><div class="feature-stat"><div class="small-stat">אנשים בחשבון</div><b class="text-white">${members.length||1}</b></div>`;
   const ul=document.getElementById('profile-users-list');if(ul)ul.innerHTML=members.length?members.map(x=>`<div class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3"><div><b class="text-white">${esc(x.name)}</b><small class="block text-gray-500">${x.role==='owner'?'בעל החשבון':'אדם בחשבון'}</small></div><div class="flex items-center gap-2"><span class="text-xs text-emerald-300">מסונכרן</span>${x.role!=='owner'?`<button type="button" onclick="editHouseholdMember(${x.id},'${attr(x.name)}')" class="text-xs text-sky-300">ערוך</button><button type="button" onclick="deleteHouseholdMember(${x.id})" class="text-xs text-rose-300">מחק</button>`:''}</div></div>`).join(''):'<div class="text-sm text-gray-500">אין עדיין אנשים נוספים.</div>';
@@ -2103,7 +2162,7 @@ async function refreshRecurringSubscriptionPrices(){
 }
 
 /* Automatic synchronization and cross-tab refresh without a manual refresh button. */
-function scheduleRemoteSync(){clearTimeout(window.__mtSyncTimer);if(!isRemoteReady()||!getAuthToken())return;window.__mtSyncTimer=setTimeout(()=>syncUserToServer(false),900);}
+function scheduleRemoteSync(){clearTimeout(window.__mtSyncTimer);if(!isRemoteReady()||!getAuthToken())return;window.__mtDirty=true;window.__mtSyncTimer=setTimeout(()=>syncUserToServer(false),900);}
 const _persistUserState=persistUserState;
 persistUserState=function(){_persistUserState();scheduleRemoteSync();};
 window.addEventListener('storage',e=>{if(e.key===DB_KEY&&e.newValue){dbState=readDB();const u=dbState.users?.find(x=>x.id===activeUserId);if(u){state=mergeFeatureState(u.state);renderAll();}}});
@@ -2123,7 +2182,7 @@ syncSettingsUI=function(){_syncSettingsUI();setText('security-status',state.secu
 /* v1.3 account UX + autonomous server sync */
 async function submitAuth(){
   const email=v('auth-email').trim().toLowerCase(),password=v('auth-password'),name=v('auth-name').trim(),msg=document.getElementById('auth-message');
-  if(!email||!password||(authMode==='register'&&!name)){msg.textContent='מלא את כל השדות.';return;}if(password.length<6){msg.textContent='הסיסמה צריכה להכיל לפחות 6 תווים.';return;}
+  if(!email||!password||(authMode==='register'&&!name)){msg.textContent='מלא את כל השדות.';return;}if(authMode==='register'&&password.length<8){msg.textContent='הסיסמה צריכה להכיל לפחות 8 תווים.';return;}
   const btn=document.getElementById('auth-submit');btn.disabled=true;btn.textContent='מתחבר...';
   try{
     if(isRemoteReady()){
@@ -2137,19 +2196,33 @@ async function submitAuth(){
 }
 async function bootAccountLayer(){ensureFeatureDB();renderThemeSwatches();await detectServer();if(isRemoteReady()&&getAuthToken()){try{const me=await apiFetch('/api/me');await loadRemoteUserState(me);hideAuthGate();renderAll();syncSettingsUI();startRemoteSyncLoop();return;}catch{setAuthToken(null);}}showAuthGate();}
 /* Initial account boot handled by v1.3 override above. */
-/* Local-first mode: the server/authentication code remains available, but this build
-   intentionally does not contact the server or show the login gate. */
+/* Boot sequence.
+   - Server reachable + valid token  -> load the account's data and continue.
+   - Server reachable, no/expired token -> show the login screen.
+   - Server reachable but temporarily offline (token present) -> keep working from the cached copy; sync resumes later.
+   - No server at all (static hosting / file://) -> classic local-only mode, no login needed. */
 bootAccountLayer=async function(){
   ensureFeatureDB();
-  REMOTE_API_ENABLED=false;
-  remoteSession=false;
-  setAuthToken(null);
-  hideAuthGate();
-  renderAll();
-  syncSettingsUI();
+  renderThemeSwatches();
+  await detectServer();
+  if(!isRemoteReady()){
+    remoteSession=false;setAuthToken(null);hideAuthGate();renderAll();syncSettingsUI();return true;
+  }
+  if(getAuthToken()){
+    try{
+      const me=await apiFetch('/api/me');
+      await loadRemoteUserState(me);
+      hideAuthGate();renderAll();syncSettingsUI();startRemoteSyncLoop();return true;
+    }catch(e){
+      if(e instanceof TypeError){
+        let cached=null;try{cached=JSON.parse(localStorage.getItem('money_tracker_remote_user')||'null');}catch{}
+        if(cached){remoteSession=true;window.remoteAccountUser=cached;hideAuthGate();renderAll();syncSettingsUI();startRemoteSyncLoop();return true;}
+      }else{setAuthToken(null);}
+    }
+  }
+  showAuthGate();
   return true;
 };
-startRemoteSyncLoop=function(){clearInterval(window.__mtRemotePoll);};
 
 /* Central translation helper for dynamic strings and notifications. */
 function t(source, fallback='') {
@@ -2223,7 +2296,7 @@ Object.assign(I18N_HE_EN,{
   '12 חודשים':'12 months',
   'אין נתונים':'No data',
   'מלא את כל השדות.':'Fill in all fields.',
-  'הסיסמה צריכה להכיל לפחות 6 תווים.':'Password must contain at least 6 characters.',
+  'הסיסמה צריכה להכיל לפחות 8 תווים.':'Password must contain at least 8 characters.',
   'אימייל או סיסמה שגויים':'Incorrect email or password',
   'לא נמצא משתמש מקומי עם האימייל הזה':'No local user found with this email',
   'האימייל כבר קיים במכשיר':'This email already exists on this device',

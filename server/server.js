@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -12,26 +13,78 @@ const app = express();
 const dbPath = process.env.DB_PATH || path.join(__dirname, 'data', 'moneytracker.db');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 const db = new Database(dbPath);
-const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_ME_IN_PRODUCTION';
+
+// JWT secret: use the env var when set. Otherwise generate a random secret once and keep
+// it next to the DB so tokens stay valid across restarts. There is no shared default
+// value, so nobody can forge a login token.
+function loadJwtSecret() {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET !== 'CHANGE_ME_IN_PRODUCTION') return process.env.JWT_SECRET;
+  const file = path.join(path.dirname(dbPath), '.jwt_secret');
+  try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (existing.length >= 32) return existing;
+  } catch {}
+  const secret = crypto.randomBytes(48).toString('hex');
+  fs.writeFileSync(file, secret, { mode: 0o600 });
+  console.warn('JWT_SECRET is not set - generated one and stored it next to the database.');
+  return secret;
+}
+const JWT_SECRET = loadJwtSecret();
 
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.pragma('synchronous = NORMAL');
 const backupDir = path.join(path.dirname(dbPath), 'backups');
 fs.mkdirSync(backupDir, { recursive: true });
-function createDbBackup(){
+// Uses SQLite's online backup API, which is safe while the DB is being written.
+async function createDbBackup(){
   try {
-    db.pragma('wal_checkpoint(TRUNCATE)');
     const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-    const target=path.join(backupDir, `moneytracker-${stamp}.db`);
-    fs.copyFileSync(dbPath,target);
+    await db.backup(path.join(backupDir, `moneytracker-${stamp}.db`));
     const files=fs.readdirSync(backupDir).filter(x=>x.endsWith('.db')).sort();
-    for(const f of files.slice(0,Math.max(0,files.length-7))) fs.rmSync(path.join(backupDir,f),{force:true});
+    for(const f of files.slice(0,Math.max(0,files.length-14))) fs.rmSync(path.join(backupDir,f),{force:true});
   } catch(e){ console.warn('DB backup failed',e.message); }
 }
+
+app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
+app.disable('x-powered-by');
+app.use((req,res,next)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Referrer-Policy','same-origin');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control','no-store');
+  next();
+});
 app.use(cors());
 app.use(express.json({ limit: '6mb' }));
-app.use(express.static(path.join(__dirname, '..')));
+
+// Serve ONLY the frontend files. The repo root also contains the database folder,
+// server source and package files, which must never be reachable over HTTP.
+const FRONTEND_FILES = ['index.html','style.css','script.js','config.js','local-ai.js','local-ai-worker.js','sw.js','manifest.webmanifest','version.json','icon-192.png','icon-512.png'];
+const rootDir = path.join(__dirname, '..');
+for (const f of FRONTEND_FILES) {
+  app.get('/' + f, (req,res)=>{
+    if (f === 'sw.js' || f === 'version.json' || f === 'index.html') res.setHeader('Cache-Control','no-cache');
+    res.sendFile(path.join(rootDir, f));
+  });
+}
+
+// Small in-memory rate limiter (per IP) for the login and register endpoints.
+function rateLimit({ windowMs, max }) {
+  const hits = new Map();
+  setInterval(()=>{ const now=Date.now(); for (const [k,v] of hits) if (v.reset<=now) hits.delete(k); }, windowMs).unref();
+  return (req,res,next)=>{
+    const now=Date.now(); const key=req.ip;
+    let e=hits.get(key);
+    if (!e || e.reset<=now) { e={count:0,reset:now+windowMs}; hits.set(key,e); }
+    if (++e.count>max) {
+      res.setHeader('Retry-After', Math.ceil((e.reset-now)/1000));
+      return res.status(429).json({error:'too many attempts, try again later'});
+    }
+    next();
+  };
+}
+const authLimiter = rateLimit({ windowMs: 15*60*1000, max: 30 });
 
 // The DB is persistent on the host. WAL + periodic checkpoint keeps writes durable.
 db.exec(`
@@ -99,12 +152,29 @@ function migrateLegacyAccounts() {
 }
 migrateLegacyAccounts();
 
+// Added after v1.5: lets a password change sign out every other device.
+if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'password_changed_at')) {
+  db.exec('ALTER TABLE users ADD COLUMN password_changed_at TEXT');
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MIN_PASSWORD = 8;
+function validateCredentials({ email, name, password }, { needName = false } = {}) {
+  if (!EMAIL_RE.test(email) || email.length > 254) return 'invalid email';
+  if (needName && (!name || name.length > 80)) return 'invalid name';
+  if (password !== undefined && (String(password).length < MIN_PASSWORD || String(password).length > 200)) return 'password too short';
+  return null;
+}
+
 function auth(req, res, next) {
   try {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
     const payload = jwt.verify(token, JWT_SECRET);
     const h = db.prepare('SELECT id,owner_user_id FROM households WHERE id=?').get(payload.householdId);
     if (!h || Number(h.owner_user_id) !== Number(payload.id)) throw new Error('invalid household');
+    const u = db.prepare('SELECT password_changed_at FROM users WHERE id=?').get(payload.id);
+    if (!u) throw new Error('no user');
+    if (u.password_changed_at && payload.iat * 1000 < Date.parse(u.password_changed_at) - 1000) throw new Error('token predates password change');
     req.user = payload;
     req.householdId = h.id;
     next();
@@ -127,18 +197,21 @@ function ensureHouseholdData(householdId) {
   return { state_json: '{}', updated_at: now };
 }
 
-app.post('/api/register', (req,res) => {
-  const { email, name, password } = req.body || {};
-  if (!email || !name || !password) return res.status(400).json({error:'missing fields'});
-  if (String(password).length < 6) return res.status(400).json({error:'password too short'});
+app.post('/api/register', authLimiter, (req,res) => {
+  const body = req.body || {};
+  if (!body.email || !body.name || !body.password) return res.status(400).json({error:'missing fields'});
+  if (process.env.ALLOW_REGISTRATION === 'false') return res.status(403).json({error:'registration is closed'});
+  const email = String(body.email).trim().toLowerCase(), name = String(body.name).trim(), password = String(body.password);
+  const bad = validateCredentials({ email, name, password }, { needName: true });
+  if (bad) return res.status(400).json({error:bad});
   try {
     const now = new Date().toISOString();
     const hash = bcrypt.hashSync(password, 12);
-    const info = db.prepare('INSERT INTO users(email,name,password_hash,created_at) VALUES(?,?,?,?)').run(String(email).trim().toLowerCase(), String(name).trim(), hash, now);
+    const info = db.prepare('INSERT INTO users(email,name,password_hash,created_at) VALUES(?,?,?,?)').run(email, name, hash, now);
     const id = Number(info.lastInsertRowid);
     const hInfo = db.prepare('INSERT INTO households(owner_user_id,created_at,updated_at) VALUES(?,?,?)').run(id, now, now);
     const householdId = Number(hInfo.lastInsertRowid);
-    db.prepare('INSERT INTO household_members(household_id,name,role,created_at) VALUES(?,?,?,?)').run(householdId, String(name).trim(), 'owner', now);
+    db.prepare('INSERT INTO household_members(household_id,name,role,created_at) VALUES(?,?,?,?)').run(householdId, name, 'owner', now);
     db.prepare('INSERT INTO household_data(household_id,state_json,updated_at) VALUES(?,?,?)').run(householdId, '{}', now);
     res.status(201).json({ok:true, user:userView(id)});
   } catch (e) {
@@ -146,10 +219,13 @@ app.post('/api/register', (req,res) => {
   }
 });
 
-app.post('/api/login', (req,res) => {
+// Used so a login for an unknown email takes as long as one for a known email.
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
+app.post('/api/login', authLimiter, (req,res) => {
   const { email, password } = req.body || {};
   const u = db.prepare('SELECT id,name,email,password_hash FROM users WHERE email=?').get(String(email||'').trim().toLowerCase());
-  if (!u || !bcrypt.compareSync(password||'', u.password_hash)) return res.status(401).json({error:'invalid credentials'});
+  const ok = bcrypt.compareSync(String(password||''), u ? u.password_hash : DUMMY_HASH);
+  if (!u || !ok) return res.status(401).json({error:'invalid credentials'});
   let h = db.prepare('SELECT id FROM households WHERE owner_user_id=?').get(u.id);
   if (!h) {
     const now = new Date().toISOString();
@@ -167,12 +243,33 @@ app.put('/api/me', auth, (req,res) => {
   const name=String(req.body?.name||'').trim();
   const email=String(req.body?.email||'').trim().toLowerCase();
   if(!name||!email)return res.status(400).json({error:'missing fields'});
+  const bad=validateCredentials({email,name},{needName:true});
+  if(bad)return res.status(400).json({error:bad});
   try{
     db.prepare('UPDATE users SET name=?,email=? WHERE id=?').run(name,email,req.user.id);
     db.prepare("UPDATE household_members SET name=? WHERE household_id=? AND role='owner'").run(name,req.householdId);
     const h=new Date().toISOString();db.prepare('UPDATE households SET updated_at=? WHERE id=?').run(h,req.householdId);
     res.json({user:{...userView(req.user.id),householdId:req.householdId},household:householdView(req.householdId)});
   }catch{res.status(409).json({error:'email already exists'});}
+});
+
+// Change password. Every token issued before the change stops working; a fresh one is returned.
+app.post('/api/me/password', auth, authLimiter, (req,res)=>{
+  const current=String(req.body?.currentPassword||''), next=String(req.body?.newPassword||'');
+  if(next.length<MIN_PASSWORD||next.length>200)return res.status(400).json({error:'password too short'});
+  const u=db.prepare('SELECT id,name,email,password_hash FROM users WHERE id=?').get(req.user.id);
+  if(!u||!bcrypt.compareSync(current,u.password_hash))return res.status(403).json({error:'wrong password'});
+  const now=new Date().toISOString();
+  db.prepare('UPDATE users SET password_hash=?,password_changed_at=? WHERE id=?').run(bcrypt.hashSync(next,12),now,u.id);
+  const token=jwt.sign({id:u.id,name:u.name,email:u.email,householdId:req.householdId},JWT_SECRET,{expiresIn:'30d'});
+  res.json({ok:true,token});
+});
+// Permanently delete the account and all of its data (household, members, state).
+app.delete('/api/me', auth, authLimiter, (req,res)=>{
+  const u=db.prepare('SELECT password_hash FROM users WHERE id=?').get(req.user.id);
+  if(!u||!bcrypt.compareSync(String(req.body?.password||''),u.password_hash))return res.status(403).json({error:'wrong password'});
+  db.prepare('DELETE FROM users WHERE id=?').run(req.user.id);
+  res.json({ok:true});
 });
 
 app.get('/api/household', auth, (req,res)=>res.json({members:householdView(req.householdId)}));
@@ -275,7 +372,9 @@ async function refreshSubscriptionCatalogIfNeeded(force=false){
   setCatalogMeta('subscription_catalog_last_month',month);
   return {updated:changed,checkedMonth:month};
 }
-app.get('/api/subscriptions/catalog', async (req,res)=>{
+// Anyone can read the catalog; a forced refresh (25+ outbound requests) needs a login.
+const optionalAuth=(req,res,next)=>String(req.query.refresh||'')==='1'?auth(req,res,next):next();
+app.get('/api/subscriptions/catalog', optionalAuth, async (req,res)=>{
   const force=String(req.query.refresh||'')==='1';
   try{const info=await refreshSubscriptionCatalogIfNeeded(force);res.json({country:'IL',currency:'ILS',catalog:subscriptionCatalog,updatedAt:new Date().toISOString(),...info});}
   catch(e){res.json({country:'IL',currency:'ILS',catalog:subscriptionCatalog,updatedAt:new Date().toISOString(),updated:false,error:'catalog refresh failed'});}
@@ -284,7 +383,20 @@ app.get('/api/subscriptions/catalog', async (req,res)=>{
 app.get('/api/health',(req,res)=>res.json({ok:true,db:'sqlite',persistent:true,catalogMonth:new Date().toISOString().slice(0,7)}));
 setInterval(()=>{try{db.pragma('wal_checkpoint(PASSIVE)')}catch{}},60000);
 
-app.get(/^(?!\/api\/).*/, (req,res,next)=>{if(req.path.startsWith('/api/'))return next();res.sendFile(path.join(__dirname,'..','index.html'));});
+app.use('/api',(req,res)=>res.status(404).json({error:'not found'}));
+app.get(/^(?!\/api\/).*/, (req,res)=>{res.setHeader('Cache-Control','no-cache');res.sendFile(path.join(rootDir,'index.html'));});
+
+// Malformed JSON, oversized bodies and unexpected errors return JSON instead of a stack trace.
+app.use((err,req,res,next)=>{
+  if(res.headersSent)return next(err);
+  const status=err.status||err.statusCode||500;
+  if(status>=500)console.error(err);
+  res.status(status).json({error:status===413?'payload too large':status<500?'bad request':'server error'});
+});
+
+// Back up at startup and every 6 hours (the last 14 are kept in <data dir>/backups).
+createDbBackup();
+setInterval(createDbBackup,6*60*60*1000).unref();
 
 const port=process.env.PORT||3000;
 app.listen(port,()=>console.log(`MoneyTracker API listening on ${port}`));
