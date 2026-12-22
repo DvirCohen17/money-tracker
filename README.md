@@ -1,4 +1,4 @@
-# MoneyTracker (הכסף שלי) v1.6.0
+# MoneyTracker (התקציב שלי) v2.0.0
 
 מעקב הוצאות והכנסות בעברית ובאנגלית — תקציב, הוצאות קבועות/מנויים, Heatmap, קופות, נסיעות ועוד.
 אפליקציית PWA שאפשר להתקין על הטלפון, עם חשבונות משתמשים ושרת אופציונלי.
@@ -22,6 +22,24 @@ npm install
 npm start
 ```
 ואז לפתוח `http://localhost:3000`. נדרש Node 20+.
+
+## פריסה ב‑Cloudflare (מומלץ: Worker + D1, חינם)
+
+שרת אחד שמגיש גם את האפליקציה וגם את ה‑API, עם מסד נתונים D1 ומשתמשים מרובים. כל משתמש רואה רק את הנתונים שלו.
+
+**הגדרה חד‑פעמית (בדפדפן, בלי להדביק סיסמאות בשום צ'אט):**
+1. ב‑Cloudflare: *My Profile → API Tokens → Create Token* → תבנית **Edit Cloudflare Workers**, ובנוסף הרשאה **Account → D1 → Edit**.
+2. ב‑GitHub: *Settings → Secrets and variables → Actions → New repository secret*, שני סודות (ו‑`JWT_SECRET` אופציונלי – אם לא הוגדר, ה‑workflow ייצור אחד אקראי וישמור אותו רק ב‑Cloudflare):
+   - `CLOUDFLARE_API_TOKEN` – הטוקן מהשלב הקודם
+   - `CLOUDFLARE_ACCOUNT_ID` – מופיע בצד ימין בדף הבית של Cloudflare
+   - `JWT_SECRET` – מחרוזת אקראית של 32 תווים לפחות (למשל `openssl rand -hex 32`)
+3. *Actions → Deploy to Cloudflare → Run workflow* (או כל push ל‑`main`).
+
+ה‑workflow מריץ בדיקות, בונה את האפליקציה, יוצר את מסד הנתונים אם צריך, מריץ מיגרציות, מפרסם ומריץ health check. את הכתובת (`https://moneytracker.<שם>.workers.dev`) תראה ב‑Summary של ההרצה.
+
+**מגבלות החבילה החינמית:** 100,000 בקשות API ביום לכל החשבון (קבצים סטטיים לא נספרים), ‏D1: 5GB, ‏100K כתיבות ו‑5M קריאות ביום. אפשר לסגור הרשמה חדשה עם `ALLOW_REGISTRATION = "false"` ב‑`worker/wrangler.toml`.
+
+**בדיקות מקומיות:** `node --no-warnings worker/test/worker.test.mjs` (23 בדיקות על ה‑API, בלי רשת).
 
 ## פריסה ב‑Render
 הקובץ `render.yaml` מגדיר שירות Web עם דיסק מתמיד ל‑SQLite ו‑`JWT_SECRET` שנוצר אוטומטית.

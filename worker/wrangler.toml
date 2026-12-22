@@ -1,0 +1,26 @@
+# MoneyTracker on Cloudflare: one Worker serves the static app and the /api/* backend, data lives in D1.
+name = "moneytracker"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "../dist"            # built by scripts/build-dist.mjs
+binding = "ASSETS"
+# Only /api/* runs the Worker. Static files are served by Cloudflare directly and do not count
+# toward the 100,000 requests/day free quota.
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
+
+[vars]
+ALLOW_REGISTRATION = "true"      # set to "false" to close sign-ups once your family/friends have accounts
+PBKDF2_ITERATIONS = "100000"     # Workers' maximum; lower it only if you see "exceeded CPU" errors on the free plan
+ALLOWED_ORIGINS = ""             # comma-separated origins allowed to call the API cross-site (e.g. a GitHub Pages front end)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "moneytracker"
+database_id = "REPLACE_BY_CI"    # scripts/ensure-d1.mjs fills this in (creates the database if it does not exist)
+migrations_dir = "migrations"
+
+# Required secret (set by the deploy workflow from the GitHub secret JWT_SECRET):
+#   JWT_SECRET  - random string, 32+ characters. Signs login tokens.

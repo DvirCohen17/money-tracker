@@ -1,0 +1,94 @@
+name: Deploy to Cloudflare (Worker + D1)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'scripts/**'
+      - 'index.html'
+      - '*.js'
+      - '*.css'
+      - '*.json'
+      - '*.webmanifest'
+      - '.github/workflows/deploy-cloudflare.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: false
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check required secrets
+        run: |
+          missing=0
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::GitHub secret $v is not set (Settings > Secrets and variables > Actions)"; missing=1; fi
+          done
+          if [ -n "$JWT_SECRET" ] && [ ${#JWT_SECRET} -lt 32 ]; then echo "::error::JWT_SECRET, if you set it, must be at least 32 characters"; missing=1; fi
+          exit $missing
+
+      - name: Worker tests
+        run: node --no-warnings worker/test/worker.test.mjs
+
+      - name: Build static app
+        run: node scripts/build-dist.mjs
+
+      - name: Create or find the D1 database
+        run: node worker/scripts/ensure-d1.mjs
+
+      - name: Apply database migrations
+        working-directory: worker
+        run: npx --yes wrangler@4 d1 migrations apply moneytracker --remote
+
+      - name: Deploy Worker
+        id: deploy
+        working-directory: worker
+        run: |
+          npx --yes wrangler@4 deploy 2>&1 | tee ../deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' ../deploy.log | head -1 || true)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure JWT secret
+        working-directory: worker
+        run: |
+          # Optional GitHub secret JWT_SECRET wins. Otherwise a random one is generated once and lives only in Cloudflare.
+          if [ -n "$JWT_SECRET" ]; then
+            printf '%s' "$JWT_SECRET" | npx --yes wrangler@4 secret put JWT_SECRET
+          elif npx --yes wrangler@4 secret list 2>/dev/null | grep -q 'JWT_SECRET'; then
+            echo "JWT_SECRET already set in Cloudflare - keeping it"
+          else
+            openssl rand -hex 32 | npx --yes wrangler@4 secret put JWT_SECRET
+          fi
+
+      - name: Health check and summary
+        env:
+          APP_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Deployed. Find the URL in Cloudflare dashboard > Workers & Pages > moneytracker."
+            exit 0
+          fi
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$APP_URL/api/health"; then ok=1; echo; break; fi
+            sleep 5
+          done
+          {
+            echo "### MoneyTracker deployed"
+            echo "App: $APP_URL"
+            echo "Health check: $([ $ok = 1 ] && echo passed || echo FAILED)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ $ok = 1 ]

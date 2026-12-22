@@ -5,12 +5,10 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
 <title>התקציב שלי — ניהול פיננסי</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://unpkg.com/lucide@latest"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="./tw.css"/>
+<script src="./icons.js"></script>
 <script onerror="this.remove()" src="./config.js"></script>
 <script src="./local-ai.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="./script.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap');
@@ -172,6 +170,8 @@ body .glass-card{transition:border-color .2s,transform .2s}
 #auth-message:not(:empty){background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.25);border-radius:10px;padding:8px 10px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+<link rel="stylesheet" href="./neo.css"/>
+<script src="./features.js" defer></script>
 </head>
 <body class="pb-24">
 <header class="sticky top-0 z-40 glass-card px-4 py-3 flex items-center justify-between border-b border-gray-800/80">
@@ -190,19 +190,35 @@ body .glass-card{transition:border-color .2s,transform .2s}
 </div>
 </header>
 <main class="max-w-5xl mx-auto px-4 pt-4 space-y-5">
-<div class="tab-content space-y-5" id="tab-dashboard">
-<section class="grid grid-cols-2 md:grid-cols-4 gap-3">
-<div class="glass-card p-4 rounded-2xl"><p class="small-stat">יתרה כוללת</p><h3 class="text-xl font-extrabold mt-1 amount text-white" id="overview-balance">₪0</h3><button class="text-[10px] text-sky-400 mt-1" onclick="openOverviewModal()">ערוך</button></div>
-<div class="glass-card p-4 rounded-2xl"><p class="small-stat">הכנסות החודש</p><h3 class="text-xl font-extrabold text-emerald-400 mt-1 amount" id="overview-income">₪0</h3><button class="text-[10px] text-sky-400 mt-1" onclick="openIncomeModal()">ערוך סכום</button></div>
-<div class="glass-card p-4 rounded-2xl"><p class="small-stat">הוצאות החודש</p><h3 class="text-xl font-extrabold text-rose-400 mt-1 amount" id="overview-expense">₪0</h3><span class="text-[10px] text-gray-400" id="overview-budget-target"></span></div>
-<div class="glass-card p-4 rounded-2xl"><p class="small-stat">נשאר החודש</p><h3 class="text-xl font-extrabold text-indigo-300 mt-1 amount" id="overview-left">₪0</h3><span class="text-[10px] text-gray-400" id="overview-rate"></span></div>
-</section>
-<section class="glass-card p-4 rounded-2xl bg-gradient-to-r from-gray-900 to-indigo-950 border border-indigo-500/10">
-<div class="flex items-center justify-between gap-3">
-<div><div class="flex items-center gap-2"><i class="w-5 h-5 text-amber-400" data-lucide="sun"></i><h2 class="font-bold text-white">תקציב יומי להיום</h2></div><p class="text-xs text-gray-400">קבוע לתחילת היום (אינו משתנה מהוצאות היום)</p></div>
-<div class="text-left"><div class="small-stat">מומלץ להיום</div><div class="text-xl font-extrabold text-emerald-400 amount" id="daily-budget-allowed">₪0</div></div>
+<div class="tab-content space-y-5 neo-reveal" id="tab-dashboard">
+<section class="neo-hero" id="neo-hero">
+<div class="hero-head">
+<div style="min-width:0">
+<p class="eyebrow">יתרה כוללת</p>
+<h2 class="hero-balance amount" id="overview-balance">₪0</h2>
+<div class="mood-pill hidden" id="hero-mood"></div>
+<div class="hero-sub" id="hero-today"></div>
+<button class="hero-link" onclick="openOverviewModal()" type="button">ערוך יתרת פתיחה</button>
+</div>
+<div class="hero-ring" id="hero-ring" aria-hidden="true"></div>
+</div>
+<div class="hero-spark" id="hero-spark" aria-hidden="true"></div>
+<div class="hero-spark-cap"><span id="hero-spark-from"></span><span>הוצאות 14 ימים אחרונים</span></div>
+<div class="hero-chips">
+<button class="chip in" type="button" onclick="openIncomeModal()"><small><i data-lucide="arrow-down-right"></i>הכנסות</small><b class="amount" id="overview-income">₪0</b><em>הקש לעריכה</em></button>
+<div class="chip out"><small><i data-lucide="arrow-up-right"></i>הוצאות</small><b class="amount" id="overview-expense">₪0</b><em id="overview-budget-target"></em></div>
+<div class="chip left"><small><i data-lucide="target"></i>נשאר</small><b class="amount" id="overview-left">₪0</b><em id="overview-rate"></em></div>
 </div>
 </section>
+<section class="glass-card neo-card hidden" id="onboard-card"></section>
+<section class="glass-card neo-card" id="forecast-card"></section>
+<section class="glass-card neo-card" id="daily-card">
+<div class="card-head"><h2><i data-lucide="sun"></i>תקציב יומי להיום</h2><span class="tag" id="daily-tag"></span></div>
+<div class="fc-row"><div><div class="fc-big text-emerald-400 amount" id="daily-budget-allowed">₪0</div><div class="fc-note">קבוע לתחילת היום (אינו משתנה מהוצאות היום)</div></div></div>
+</section>
+<div class="insights" id="insights-row"></div>
+<section class="glass-card neo-card" id="health-card"></section>
+<section class="glass-card neo-card" id="upcoming-card"></section>
 <section class="glass-card p-4 rounded-2xl">
 <div class="flex justify-between items-center mb-3"><h2 class="font-bold text-sm text-white">מעקב חודשי</h2><input class="bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white" id="month-filter" onchange="selectAnalyticsMonth(this.value)" type="month"/></div>
 <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -218,8 +234,8 @@ body .glass-card{transition:border-color .2s,transform .2s}
 <div class="flex justify-between items-center mb-4"><h2 class="font-bold text-sm text-white">פילוח הוצאות</h2><span class="text-xs text-gray-400" id="current-month-label"></span></div>
 <div class="chart-container-wrapper"><canvas id="categoryChart"></canvas></div>
 </section>
-<section class="glass-card p-4 rounded-2xl">
-<div class="flex justify-between items-center mb-3"><h2 class="font-bold text-sm text-white">הוספת תנועה ידנית</h2><span class="text-xs text-gray-500">הוצאה / הכנסה</span></div>
+<details class="glass-card neo-card neo-collapse" id="manual-add">
+<summary><div><h2 class="font-bold text-sm text-white">הוספה מפורטת וסריקת קבלה</h2><span class="text-[11px] text-gray-400">טופס מלא, משפט חופשי או צילום קבלה</span></div></summary>
 <form class="grid grid-cols-2 md:grid-cols-6 gap-2" onsubmit="addTransaction(event)">
 <input class="col-span-2 md:col-span-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white" id="tx-desc" placeholder="תיאור" required=""/>
 <input class="bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white" id="tx-amount" placeholder="סכום" required="" step="0.01" type="number"/>
@@ -277,7 +293,7 @@ body .glass-card{transition:border-color .2s,transform .2s}
       <button type="button" onclick="clearReceiptScan()" class="bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl px-4 py-2 text-sm font-semibold" data-i18n="ביטול">ביטול</button>
     </div>
   </div>
-</section>
+</details>
 <section class="glass-card p-4 rounded-2xl">
 <div class="flex justify-between items-center mb-3">
 <div>
@@ -285,6 +301,9 @@ body .glass-card{transition:border-color .2s,transform .2s}
 <span class="text-[10px] text-gray-400">לחץ לעריכה, החלק ימינה למחיקה</span>
 </div>
 </div>
+<div class="chips cat-filter" id="tx-catbar"></div>
+<div class="tx-tools"><div class="tx-search"><i data-lucide="search"></i><input id="tx-search" type="search" placeholder="חיפוש תנועה..." autocomplete="off" oninput="setTxFilter()"/></div>
+<div class="seg" id="tx-seg"><button type="button" class="on" data-f="all" onclick="setTxFilter('all')">הכל</button><button type="button" data-f="expense" onclick="setTxFilter('expense')">הוצאות</button><button type="button" data-f="income" onclick="setTxFilter('income')">הכנסות</button></div></div>
 <div class="space-y-2 max-h-[30rem] overflow-y-auto no-scrollbar" id="transactions-list"></div>
 </section>
 </div>
@@ -511,6 +530,7 @@ body .glass-card{transition:border-color .2s,transform .2s}
 <button class="flex flex-col items-center gap-1 text-gray-400 py-1 px-2" id="nav-travel" onclick="switchTab('travel')"><i class="w-5 h-5" data-lucide="plane"></i><span>טיול וכלים</span></button>
 <button class="flex flex-col items-center gap-1 text-gray-400 py-1 px-2" id="nav-settings" onclick="switchTab('settings')"><i class="w-5 h-5" data-lucide="settings"></i><span>הגדרות</span></button>
 </nav>
+<button class="fab" id="fab-add" onclick="openQuickAdd()" type="button" aria-label="הוסף תנועה"><i data-lucide="plus"></i></button>
 <div class="notification-backdrop" id="notification-backdrop" onclick="closeNotificationPopover()"></div>
 <div class="notification-popover" id="notification-popover">
 <div class="glass-card rounded-2xl p-4 border border-gray-700/60">
@@ -556,6 +576,7 @@ body .glass-card{transition:border-color .2s,transform .2s}
 </div>
 </div>
 <script>
+function loadScriptOnce(src){window.__loadedScripts=window.__loadedScripts||{};if(window.__loadedScripts[src])return window.__loadedScripts[src];return window.__loadedScripts[src]=new Promise((res,rej)=>{const el=document.createElement('script');el.src=src;el.onload=res;el.onerror=()=>rej(new Error('failed to load '+src));document.head.appendChild(el);});}
 const KEY='budget_app_v3';
 function localDateString(d=new Date()){ const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,'0'); const day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
 function getEffectiveNow(){ const raw=state?.settings?.testDateOverride; if(state?.settings?.testDateOverrideEnabled && /^\d{4}-\d{2}-\d{2}$/.test(raw||'')){ const [y,m,d]=raw.split('-').map(Number); return new Date(y,m-1,d,12,0,0); } return new Date(); }
@@ -565,27 +586,12 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 let isDiscrete=false, catChart=null, trendChart=null;
 
 const defaults={
-  settings:{initialBalance:35000,monthlyBudgetTarget:9000,monthlySalary:14200,rates:{USD:3.70,EUR:4.05,GBP:4.80,ILS:1},fxUpdatedAt:'',testDateOverrideEnabled:false,testDateOverride:'',localAI:{enabled:true,modelVersion:'1',examples:{}}},
-  transactions:[
-    {id:1,desc:'סופרמרקט',amount:450,type:'expense',cat:'אוכל ומזון',date:'2026-08-28'},
-    {id:2,desc:'משכורת חודשית',amount:14200,type:'income',cat:'משכורת',date:'2026-08-01'},
-    {id:3,desc:'דלק',amount:280,type:'expense',cat:'תחבורה',date:'2026-08-25'},
-    {id:4,desc:'מסעדה',amount:210,type:'expense',cat:'פנאי ובילויים',date:'2026-08-27'}
-  ],
-  recurring:[
-    {id:1,name:'שכר דירה',amount:4200,date:'1 לחודש',active:true},
-    {id:2,name:'נטפליקס',amount:55,date:'10 לחודש',active:true},
-    {id:3,name:'מנוי כושר',amount:190,date:'15 לחודש',active:true}
-  ],
+  settings:{initialBalance:0,monthlyBudgetTarget:0,monthlySalary:0,rates:{USD:3.70,EUR:4.05,GBP:4.80,ILS:1},fxUpdatedAt:'',testDateOverrideEnabled:false,testDateOverride:'',localAI:{enabled:true,modelVersion:'1',examples:{}}},
+  transactions:[],
+  recurring:[],
   savingsAllocations:[],
-  pockets:[
-    {id:1,name:'חופשה',current:4500,target:8000},
-    {id:2,name:'קרן חירום',current:15000,target:20000}
-  ],
-  trip:{budget:10000,start:'2026-10-01',end:'2026-10-10',expenses:[
-    {id:1,desc:'מלון',amount:450,currency:'EUR',rate:4.05,date:'2026-10-01'},
-    {id:2,desc:'מסעדה',amount:65,currency:'EUR',rate:4.05,date:'2026-10-03'}
-  ]},
+  pockets:[],
+  trip:{budget:0,start:'',end:'',expenses:[]},
   security:{enabled:false,password:''},
   dailySnapshot:{date:'',amount:0},
   history:{dailySnapshots:{},monthlySnapshots:{}}
@@ -766,7 +772,7 @@ function updateOverview(){
   
   setText('overview-balance',money(balance)); setText('overview-income',money(income)); setText('overview-expense',money(expense)); setText('overview-left',money(left));
   setText('overview-budget-target','מתוך '+money(state.settings.monthlyBudgetTarget));
-  setText('overview-rate',(expense/state.settings.monthlyBudgetTarget*100||0).toFixed(0)+'% מהתקציב נוצל');
+  setText('overview-rate',(expense/state.settings.monthlyBudgetTarget*100||0).toFixed(0)+'% נוצל');
   
   const dailyAllowed = getDailyBudgetSnapshot();
   setText('daily-budget-allowed',money(dailyAllowed));
@@ -847,7 +853,7 @@ function preprocessReceiptImage(file,mode='clean'){
   return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{const maxW=1800,scale=Math.min(2.4,maxW/img.naturalWidth||2.4);const w=Math.max(900,Math.round(img.naturalWidth*scale)),h=Math.round(img.naturalHeight*(w/img.naturalWidth));const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h);for(let i=0;i<d.data.length;i+=4){const r=d.data[i],g=d.data[i+1],b=d.data[i+2];let gray=.299*r+.587*g+.114*b;if(mode==='threshold')gray=gray>175?255:0;else if(mode==='contrast')gray=Math.max(0,Math.min(255,(gray-128)*1.55+128));d.data[i]=d.data[i+1]=d.data[i+2]=gray;}x.putImageData(d,0,0);c.toBlob(blob=>blob?resolve(blob):reject(new Error('preprocess failed')),'image/jpeg',.92);};img.onerror=reject;img.src=URL.createObjectURL(file);});
 }
 async function getReceiptWorker(){
-  if(!window.Tesseract)throw new Error('OCR engine unavailable');if(receiptScanState.worker)return receiptScanState.worker;
+  if(!window.Tesseract){await loadScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js').catch(()=>{});}if(!window.Tesseract)throw new Error('OCR engine unavailable');if(receiptScanState.worker)return receiptScanState.worker;
   setReceiptStatus(state.settings?.language==='en'?'Loading local Hebrew + English OCR model…':'טוען מודל OCR מקומי לעברית + אנגלית…');
   const worker=await Tesseract.createWorker('eng+heb',1,{logger:m=>{if(typeof m.progress==='number')setReceiptProgress(Math.round(m.progress*100*.55));}});receiptScanState.worker=worker;return worker;
 }
@@ -1020,7 +1026,8 @@ function translatedCategory(cat){
 
 function renderTransactions(){
   const m=document.getElementById('month-filter').value||currentMonth();
-  const rows=effectiveMonthTx(m).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const f=window.txFilter||{q:'',type:'all'};const qn=String(f.q||'').trim().toLowerCase();
+  const rows=effectiveMonthTx(m).filter(t=>(f.type==='all'||t.type===f.type)&&(!f.cat||t.cat===f.cat)&&(!qn||(String(t.desc||'')+' '+String(t.cat||'')+' '+String(t.amount)).toLowerCase().includes(qn))).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   document.getElementById('transactions-list').innerHTML=rows.length?rows.map(t=>{
     const editHandler = t.virtual 
       ? (t.type==='income' ? `openIncomeModal()` : (t.recurringId ? `editRecurring(${t.recurringId})` : `editSavingsAllocation(${t.savingsAllocationId})`))
@@ -1033,17 +1040,18 @@ function renderTransactions(){
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
         </div>
       </div>` : ''}
-      <div class="swipe-content p-3 flex items-center justify-between gap-2 cursor-pointer" onclick="${editHandler}">
+      <div class="swipe-content p-3 flex items-center justify-between gap-3 cursor-pointer" onclick="${editHandler}">
+        <span class="tx-ico" style="--c:${catColor(t.cat)}">${catEmoji(t.cat,t.type)}</span>
         <div class="flex-1 min-w-0">
           <div class="font-semibold text-gray-100 truncate"><span data-user-original="${attr(t.desc)}">${esc(displayUserText(t.desc))}</span> ${t.isTripSummary?'<span class="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded-md">סיכום טיול</span>':''}</div>
-          <div class="text-[10px] text-gray-400">${esc(translatedCategory(t.cat))} • ${esc(t.date)}</div>
+          <div class="text-[10px] text-gray-400">${esc(translatedCategory(t.cat))} • <bdi>${esc(t.date)}</bdi></div>
         </div>
         <div class="text-right">
-          <div class="font-bold ${t.type==='income'?'text-emerald-400':'text-rose-400'} amount">${t.type==='income'?'+':'-'}${money(t.amount)}</div>
+          <div class="font-bold ${t.type==='income'?'text-emerald-400':'text-rose-400'} amount" dir="ltr">${t.type==='income'?'+':'−'}${money(t.amount)}</div>
         </div>
       </div>
     </div>`;
-  }).join(''):'<div class="text-sm text-gray-500 text-center py-6">אין תנועות בחודש שנבחר</div>';
+  }).join(''):'<div class="text-sm text-gray-500 text-center py-6">'+((qn||f.type!=='all'||f.cat)?'לא נמצאו תנועות שמתאימות לסינון':'אין תנועות בחודש שנבחר')+'</div>';
 }
 
 function ensureHistoryContainers(){
@@ -1615,7 +1623,7 @@ function editPocket(id){openPocketModal(id)} function deletePocket(id){if(confir
 function renderTrip(){
   const t=state.trip; const total=sum(t.expenses.map(e=>({amount:Number(e.amount)*Number(e.rate||1)}))); const left=Number(t.budget)-total; const start=new Date(t.start),end=new Date(t.end); const days=isNaN(start)?0:Math.max(1,Math.round((end-start)/86400000)+1);
   setText('trip-budget',money(t.budget));setText('trip-total',money(total));setText('trip-left',money(left));setText('trip-days',days);
-  document.getElementById('trip-expenses-list').innerHTML=(t.expenses||[]).length?t.expenses.map(e=>`<div class="bg-gray-900/60 border border-gray-800 rounded-xl p-3 flex justify-between"><div><b class="text-white"><span data-user-original="${attr(e.desc)}">${esc(displayUserText(e.desc))}</span></b><div class="text-[10px] text-gray-400">${e.amount} ${esc(e.currency)} • ${esc(e.date)}</div></div><div class="text-right"><b class="text-emerald-400 amount">${money(Number(e.amount)*Number(e.rate||1))}</b><div><button onclick="editTrip(${e.id})" class="text-sky-400 text-xs">ערוך</button><button onclick="deleteTrip(${e.id})" class="text-rose-400 text-xs mr-2">מחק</button></div></div></div>`).join(''):'<div class="text-gray-500 text-sm">אין הוצאות טיול</div>';
+  document.getElementById('trip-expenses-list').innerHTML=(t.expenses||[]).length?t.expenses.map(e=>`<div class="bg-gray-900/60 border border-gray-800 rounded-xl p-3 flex justify-between"><div><b class="text-white"><span data-user-original="${attr(e.desc)}">${esc(displayUserText(e.desc))}</span></b><div class="text-[10px] text-gray-400"><bdi>${e.amount} ${esc(e.currency)}</bdi> • <bdi>${esc(e.date)}</bdi></div></div><div class="text-right"><b class="text-emerald-400 amount">${money(Number(e.amount)*Number(e.rate||1))}</b><div><button onclick="editTrip(${e.id})" class="text-sky-400 text-xs">ערוך</button><button onclick="deleteTrip(${e.id})" class="text-rose-400 text-xs mr-2">מחק</button></div></div></div>`).join(''):'<div class="text-gray-500 text-sm">אין הוצאות טיול</div>';
 }
 
 function openTripModal(id=null){

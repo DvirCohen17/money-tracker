@@ -60,7 +60,7 @@ app.use(express.json({ limit: '6mb' }));
 
 // Serve ONLY the frontend files. The repo root also contains the database folder,
 // server source and package files, which must never be reachable over HTTP.
-const FRONTEND_FILES = ['index.html','style.css','script.js','config.js','local-ai.js','local-ai-worker.js','sw.js','manifest.webmanifest','version.json','icon-192.png','icon-512.png'];
+const FRONTEND_FILES = ['index.html','style.css','script.js','config.js','local-ai.js','tw.css','neo.css','icons.js','features.js','local-ai-worker.js','sw.js','manifest.webmanifest','version.json','icon-192.png','icon-512.png'];
 const rootDir = path.join(__dirname, '..');
 for (const f of FRONTEND_FILES) {
   app.get('/' + f, (req,res)=>{

@@ -1,8 +1,18 @@
 {
-  "name":"moneytracker",
-  "private":true,
-  "version":"1.6.0",
-  "type":"module",
-  "scripts":{"start":"node server/server.js"},
-  "dependencies":{"express":"^5.1.0","better-sqlite3":"^12.4.1","cors":"^2.8.5","bcryptjs":"^3.0.2","jsonwebtoken":"^9.0.2"}
+  "name": "moneytracker",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.js",
+    "test:worker": "node --no-warnings worker/test/worker.test.mjs",
+    "build:dist": "node scripts/build-dist.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "better-sqlite3": "^12.4.1",
+    "cors": "^2.8.5",
+    "bcryptjs": "^3.0.2",
+    "jsonwebtoken": "^9.0.2"
+  }
 }

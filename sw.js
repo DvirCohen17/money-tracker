@@ -1,4 +1,4 @@
-const APP_VERSION = '2026.11.23-accounts-v1';
+const APP_VERSION = '2026.12.22-neo-v2';
 const CACHE_NAME = `money-tracker-${APP_VERSION}`;
 
 const ASSETS = [
@@ -7,6 +7,10 @@ const ASSETS = [
   './style.css',
   './script.js',
   './local-ai.js',
+  './tw.css',
+  './neo.css',
+  './icons.js',
+  './features.js',
   './local-ai-worker.js',
   './manifest.webmanifest',
   './version.json'
